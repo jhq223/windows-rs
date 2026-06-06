@@ -37,6 +37,7 @@ public_submodules! {
 // paths are not part of the public API.
 internal_submodules! {
     accessibility,
+    drag,
     geometry,
     keyboard,
     modifiers,

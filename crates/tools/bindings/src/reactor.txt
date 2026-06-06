@@ -317,7 +317,21 @@ Microsoft.UI.Xaml.Input.TappedEventHandler
 Microsoft.UI.Xaml.Input.TappedRoutedEventArgs
 Microsoft.UI.Xaml.IResourceDictionary::{get_MergedDictionaries}
 Microsoft.UI.Xaml.ISizeChangedEventArgs::{get_NewSize}
-Microsoft.UI.Xaml.IUIElement::{put_IsHitTestVisible, put_Opacity, put_XamlRoot, get_XamlRoot, get_KeyboardAccelerators, put_KeyboardAcceleratorPlacementMode, add_PointerPressed, add_PointerReleased, add_PointerExited, add_Tapped, add_RightTapped, UpdateLayout}
+Microsoft.UI.Xaml.DragEventHandler
+Microsoft.UI.Xaml.DragEventArgs
+Microsoft.UI.Xaml.DragUIOverride
+Microsoft.UI.Xaml.IDragEventArgs::{put_AcceptedOperation, get_AllowedOperations, get_DataView, get_DragUIOverride}
+Microsoft.UI.Xaml.IDragUIOverride::{put_Caption, put_IsGlyphVisible, put_IsContentVisible}
+Windows.ApplicationModel.DataTransfer.DataPackageView
+Windows.ApplicationModel.DataTransfer.IDataPackageView::{Contains, GetTextAsync, GetStorageItemsAsync}
+Windows.Storage.FileAttributes
+Windows.Storage.IStorageItem::{get_Path, get_Name, get_Attributes}
+Windows.ApplicationModel.DataTransfer.IStandardDataFormatsStatics::{get_Text, get_Html, get_Rtf, get_Bitmap, get_StorageItems, get_Uri}
+Windows.ApplicationModel.DataTransfer.IStandardDataFormatsStatics2::{get_WebLink, get_ApplicationLink}
+Windows.ApplicationModel.DataTransfer.IStandardDataFormatsStatics3::{get_UserActivityJsonArray}
+Windows.ApplicationModel.DataTransfer.StandardDataFormats
+Windows.ApplicationModel.DataTransfer.DataPackageOperation
+Microsoft.UI.Xaml.IUIElement::{put_AllowDrop, put_IsHitTestVisible, put_Opacity, put_XamlRoot, get_XamlRoot, get_KeyboardAccelerators, put_KeyboardAcceleratorPlacementMode, add_PointerPressed, add_PointerReleased, add_PointerExited, add_Tapped, add_RightTapped, add_DragEnter, add_DragLeave, add_DragOver, add_Drop, UpdateLayout}
 Microsoft.UI.Xaml.IWindow::{put_Title, get_Content, put_Content, put_ExtendsContentIntoTitleBar, SetTitleBar, Activate, add_Closed}
 Microsoft.UI.Xaml.IWindow2::{get_AppWindow, put_SystemBackdrop}
 Microsoft.UI.Xaml.IWindowEventArgs::{put_Handled}

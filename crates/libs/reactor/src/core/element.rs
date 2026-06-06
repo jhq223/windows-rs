@@ -10,6 +10,7 @@ pub use super::geometry::{
 };
 pub use super::keyboard::{KeyModifiers, KeyboardAccelerator, KeyboardKey};
 pub use super::modifiers::{AttachedProps, GridPlacement, Modifiers};
+pub use super::drag::{DragAcceptCallback, DragCallback, DragContext, DragOperation, DroppedItem};
 pub use super::pointer::{PointerEventInfo, PointerHandlers};
 pub use super::tooltip::{Tooltip, TooltipContent, TooltipPlacement};
 // Widget structs and their support types now live under `core/widgets/`,

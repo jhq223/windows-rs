@@ -34,6 +34,8 @@ pub struct Modifiers {
     pub keyboard_accelerators: Option<Box<Vec<KeyboardAccelerator>>>,
     pub tooltip: Option<Box<crate::core::tooltip::Tooltip>>,
     pub pointer_handlers: Option<Box<crate::core::pointer::PointerHandlers>>,
+    pub allow_drop: Option<bool>,
+    pub drag_handlers: Option<Box<crate::core::drag::DragHandlers>>,
     /// Fast-path for grid row/column placement — avoids the `AttachedProps`
     /// HashMap + Box + thread_local overhead for the most common attached prop.
     pub grid: Option<GridPlacement>,
@@ -70,6 +72,11 @@ impl Modifiers {
                 .pointer_handlers
                 .as_deref()
                 .is_none_or(|p| p.is_empty())
+            && self.allow_drop.is_none()
+            && self
+                .drag_handlers
+                .as_deref()
+                .is_none_or(|d| d.is_empty())
             && self.grid.is_none()
             && self.resources.as_deref().is_none_or(|r| r.is_empty())
     }

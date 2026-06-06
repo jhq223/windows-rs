@@ -408,6 +408,64 @@ pub trait ElementExt: Sized {
         }
         self
     }
+
+    fn allow_drop(mut self, v: bool) -> Self {
+        if let Some(m) = self.modifiers_mut() {
+            m.allow_drop = Some(v);
+        }
+        self
+    }
+
+    fn drag_enter<
+        F: Fn(&mut crate::core::drag::DragContext) -> crate::core::drag::DragOperation + 'static,
+    >(
+        mut self,
+        f: F,
+    ) -> Self {
+        if let Some(m) = self.modifiers_mut() {
+            ensure_drag_handlers(m).on_drag_enter =
+                Some(crate::core::drag::DragAcceptCallback::new(f));
+        }
+        self
+    }
+
+    fn drag_leave<F: Fn(&crate::core::drag::DragContext) + 'static>(mut self, f: F) -> Self {
+        if let Some(m) = self.modifiers_mut() {
+            ensure_drag_handlers(m).on_drag_leave = Some(crate::core::drag::DragCallback::new(f));
+        }
+        self
+    }
+
+    fn drag_open<
+        F: Fn(&mut crate::core::drag::DragContext) -> crate::core::drag::DragOperation + 'static,
+    >(
+        mut self,
+        f: F,
+    ) -> Self {
+        if let Some(m) = self.modifiers_mut() {
+            ensure_drag_handlers(m).on_drag_open =
+                Some(crate::core::drag::DragAcceptCallback::new(f));
+        }
+        self
+    }
+
+    fn drag_drop<
+        F: Fn(&mut crate::core::drag::DragContext) -> crate::core::drag::DragOperation + 'static,
+    >(
+        mut self,
+        f: F,
+    ) -> Self {
+        if let Some(m) = self.modifiers_mut() {
+            ensure_drag_handlers(m).on_drag_drop =
+                Some(crate::core::drag::DragAcceptCallback::new(f));
+        }
+        self
+    }
+}
+
+fn ensure_drag_handlers(m: &mut Modifiers) -> &mut crate::core::drag::DragHandlers {
+    m.drag_handlers
+        .get_or_insert_with(|| Box::new(crate::core::drag::DragHandlers::default()))
 }
 
 fn ensure_pointer_handlers(m: &mut Modifiers) -> &mut crate::core::pointer::PointerHandlers {

@@ -12,7 +12,7 @@ mod widget_dispatch;
 mod wrappers;
 
 pub(crate) use self::templated::TemplatedListState;
-pub use self::templated::{new_realization_queue, RealizationQueue, RealizationRequest};
+pub use self::templated::{RealizationQueue, RealizationRequest, new_realization_queue};
 
 /// Diff/apply engine that drives a [`Backend`] from successive
 /// [`Element`] trees. Owns the bookkeeping needed to reuse controls
@@ -232,14 +232,13 @@ impl<B: Backend + 'static> Reconciler<B> {
             Element::Empty => return None,
             _ => {}
         }
-        let widget = el
-            .as_widget()
-            .unwrap();
+        let widget = el.as_widget().unwrap();
         let id = self.mount_widget(widget);
         if let Element::RichTextBlock(rt) = el
-            && !rt.paragraphs.is_empty() {
-                self.backend.set_rich_text_paragraphs(id, &rt.paragraphs);
-            }
+            && !rt.paragraphs.is_empty()
+        {
+            self.backend.set_rich_text_paragraphs(id, &rt.paragraphs);
+        }
         Some(id)
     }
 
@@ -266,10 +265,10 @@ impl<B: Backend + 'static> Reconciler<B> {
 
         match (old, new) {
             (Element::Component(o), Element::Component(n)) => {
-                return self.update_component(o, n, id)
+                return self.update_component(o, n, id);
             }
             (Element::ErrorBoundary(o), Element::ErrorBoundary(n)) => {
-                return self.update_error_boundary(o, n, id)
+                return self.update_error_boundary(o, n, id);
             }
             (Element::Provider(o), Element::Provider(n)) => return self.update_provider(o, n, id),
             (Element::TemplatedList(o), Element::TemplatedList(n)) => {
@@ -296,9 +295,10 @@ impl<B: Backend + 'static> Reconciler<B> {
         };
         self.update_widget(ow, nw, id);
         if let (Element::RichTextBlock(o), Element::RichTextBlock(n)) = (old, new)
-            && o.paragraphs != n.paragraphs {
-                self.backend.set_rich_text_paragraphs(id, &n.paragraphs);
-            }
+            && o.paragraphs != n.paragraphs
+        {
+            self.backend.set_rich_text_paragraphs(id, &n.paragraphs);
+        }
         Some(id)
     }
 
@@ -358,9 +358,10 @@ impl<B: Backend + 'static> Reconciler<B> {
 
     pub(crate) fn remove_child_tracked(&mut self, parent: ControlId, index: usize) {
         if let Some(list) = self.children_mirror.get_mut(&parent)
-            && index < list.len() {
-                list.remove(index);
-            }
+            && index < list.len()
+        {
+            list.remove(index);
+        }
         self.backend.remove_child(parent, index);
     }
 
@@ -371,9 +372,10 @@ impl<B: Backend + 'static> Reconciler<B> {
         new: ControlId,
     ) {
         if let Some(list) = self.children_mirror.get_mut(&parent)
-            && index < list.len() {
-                list[index] = new;
-            }
+            && index < list.len()
+        {
+            list[index] = new;
+        }
         self.backend.replace_child(parent, index, new);
     }
 
@@ -382,10 +384,12 @@ impl<B: Backend + 'static> Reconciler<B> {
             return;
         }
         if let Some(list) = self.children_mirror.get_mut(&parent)
-            && from < list.len() && to < list.len() {
-                let item = list.remove(from);
-                list.insert(to, item);
-            }
+            && from < list.len()
+            && to < list.len()
+        {
+            let item = list.remove(from);
+            list.insert(to, item);
+        }
         self.backend.move_child(parent, from, to);
     }
 
@@ -463,8 +467,12 @@ impl<B: Backend + 'static> Reconciler<B> {
                 .set_prop(id, Prop::FontFamily, PropValue::Str(v.clone()));
         }
         if let Some(v) = mods.font_size {
+            self.backend.set_prop(id, Prop::FontSize, PropValue::F64(v));
+        }
+
+        if let Some(v) = mods.allow_drop {
             self.backend
-                .set_prop(id, Prop::FontSize, PropValue::F64(v));
+                .set_prop(id, Prop::AllowDrop, PropValue::Bool(v));
         }
 
         self.apply_theme_bindings_for(id, mods);
@@ -473,16 +481,18 @@ impl<B: Backend + 'static> Reconciler<B> {
         self.apply_keyboard_accelerators_for(id, mods);
         self.apply_tooltip_for(id, mods);
         self.apply_pointer_handlers_for(id, mods);
+        self.apply_drag_handlers_for(id, mods);
 
         if let Some(p) = mods.grid {
             self.apply_grid_placement(id, p);
         }
 
         if let Some(res) = &mods.resources
-            && !res.is_empty() {
-                self.backend
-                    .set_prop(id, Prop::Resources, PropValue::Resources((**res).clone()));
-            }
+            && !res.is_empty()
+        {
+            self.backend
+                .set_prop(id, Prop::Resources, PropValue::Resources((**res).clone()));
+        }
     }
 
     pub(crate) fn apply_tooltip_for(&mut self, id: ControlId, mods: &Modifiers) {
@@ -500,6 +510,16 @@ impl<B: Backend + 'static> Reconciler<B> {
             return;
         }
         self.backend.set_pointer_handlers(id, Some(ph));
+    }
+
+    pub(crate) fn apply_drag_handlers_for(&mut self, id: ControlId, mods: &Modifiers) {
+        let Some(dh) = mods.drag_handlers.as_deref() else {
+            return;
+        };
+        if dh.is_empty() {
+            return;
+        }
+        self.backend.set_drag_handlers(id, Some(dh));
     }
 
     pub(crate) fn apply_accessibility_for(&mut self, id: ControlId, mods: &Modifiers) {
@@ -530,9 +550,10 @@ impl<B: Backend + 'static> Reconciler<B> {
             return;
         }
         if let Some(it) = anim.implicit_transitions
-            && !it.is_empty() {
-                self.backend.set_implicit_transitions(id, Some(it));
-            }
+            && !it.is_empty()
+        {
+            self.backend.set_implicit_transitions(id, Some(it));
+        }
         if let Some(la) = anim.layout_animation {
             self.backend.set_layout_animation(id, Some(la));
         }
@@ -699,6 +720,20 @@ impl<B: Backend + 'static> Reconciler<B> {
             self.backend.set_pointer_handlers(id, new_ph);
         }
 
+        if old.allow_drop != new.allow_drop
+            && let Some(v) = new.allow_drop
+        {
+            self.backend
+                .set_prop(id, Prop::AllowDrop, PropValue::Bool(v));
+        }
+
+        let old_dh = old.drag_handlers.as_deref();
+        let new_dh = new.drag_handlers.as_deref();
+        if old_dh != new_dh {
+            let new_dh = new_dh.filter(|d| !d.is_empty());
+            self.backend.set_drag_handlers(id, new_dh);
+        }
+
         // Grid placement — fast path (avoids AttachedProps dynamic dispatch).
         // Always emit all four props on change so stale values are cleared.
         if old.grid != new.grid {
@@ -707,10 +742,11 @@ impl<B: Backend + 'static> Reconciler<B> {
 
         if old.resources != new.resources
             && let Some(res) = &new.resources
-                && !res.is_empty() {
-                    self.backend
-                        .set_prop(id, Prop::Resources, PropValue::Resources((**res).clone()));
-                }
+            && !res.is_empty()
+        {
+            self.backend
+                .set_prop(id, Prop::Resources, PropValue::Resources((**res).clone()));
+        }
     }
 
     pub(crate) fn collect_affected_components(
@@ -722,9 +758,10 @@ impl<B: Backend + 'static> Reconciler<B> {
         let mut stack = vec![root_id];
         while let Some(id) = stack.pop() {
             if let Some(inst) = self.component_instances.get(&id)
-                && inst.read_contexts.iter().any(|c| changed.contains(c)) {
-                    result.push(id);
-                }
+                && inst.read_contexts.iter().any(|c| changed.contains(c))
+            {
+                result.push(id);
+            }
             if let Some(kids) = self.children_mirror.get(&id) {
                 for k in kids {
                     stack.push(*k);

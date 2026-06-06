@@ -328,6 +328,8 @@ pub enum Prop {
     RelativePanelAlignVCenterWithPanel,
     /// Key/value entries written into `FrameworkElement.Resources`.
     Resources,
+    /// Maps to `UIElement.AllowDrop`.
+    AllowDrop,
 }
 
 
@@ -672,6 +674,15 @@ pub trait Backend {
         &mut self,
         _id: ControlId,
         _handlers: Option<&crate::core::pointer::PointerHandlers>,
+    ) {
+    }
+
+    /// Attach (or clear) per-element drag callbacks for `id`.
+    /// `None` removes any prior handlers; `Some(_)` replaces them.
+    fn set_drag_handlers(
+        &mut self,
+        _id: ControlId,
+        _handlers: Option<&crate::core::drag::DragHandlers>,
     ) {
     }
 

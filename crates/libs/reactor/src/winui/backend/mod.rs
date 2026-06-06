@@ -134,6 +134,7 @@ pub struct WinUIBackend {
     /// Pointer-handler revokers (separate from `event_revokers` because
     /// pointer events use the universal `IUIElement` event surface).
     pointer_revokers: RefCell<FxHashMap<ControlId, PointerRevokerSet>>,
+    drag_revokers: RefCell<FxHashMap<ControlId, DragRevokerSet>>,
     /// Logical children per parent, mirroring the reconciler. Used to
     /// translate logical indices into visual-tree indices when phantom
     /// children (e.g. `ContentDialog`) are tracked but not attached.
@@ -157,6 +158,14 @@ struct PointerRevokerSet {
     exited: Option<windows_core::EventRevoker>,
 }
 
+#[derive(Default)]
+struct DragRevokerSet {
+    enter: Option<windows_core::EventRevoker>,
+    leave: Option<windows_core::EventRevoker>,
+    over: Option<windows_core::EventRevoker>,
+    drop: Option<windows_core::EventRevoker>,
+}
+
 impl Default for WinUIBackend {
     fn default() -> Self {
         Self::new()
@@ -170,6 +179,7 @@ impl WinUIBackend {
             event_revokers: RefCell::new(FxHashMap::default()),
             templated_selection_revokers: RefCell::new(FxHashMap::default()),
             pointer_revokers: RefCell::new(FxHashMap::default()),
+            drag_revokers: RefCell::new(FxHashMap::default()),
             parent_children: RefCell::new(FxHashMap::default()),
             menu_click_handlers: RefCell::new(FxHashMap::default()),
             command_bar_flyout_handlers: RefCell::new(FxHashMap::default()),
@@ -1102,6 +1112,10 @@ impl Backend for WinUIBackend {
                     .as_framework_element()
                     .cast::<Xaml::IFrameworkElement>()?
                     .put_VerticalAlignment(Xaml::VerticalAlignment::Stretch),
+                (Prop::AllowDrop, PropValue::Bool(v), _) => handle
+                    .as_ui_element()
+                    .cast::<Xaml::IUIElement>()?
+                    .put_AllowDrop(*v),
                 (Prop::Opacity, PropValue::F64(v), _) => handle
                     .as_ui_element()
                     .cast::<Xaml::IUIElement>()?
@@ -2947,9 +2961,10 @@ impl Backend for WinUIBackend {
     ) {
     }
     fn destroy(&mut self, id: ControlId) {
-        // Drop per-control revokers for templated selection and pointer/tap handlers.
+        // Drop per-control revokers for templated selection, pointer/tap, and drag handlers.
         self.templated_selection_revokers.borrow_mut().remove(&id);
         self.pointer_revokers.borrow_mut().remove(&id);
+        self.drag_revokers.borrow_mut().remove(&id);
         self.controls.borrow_mut().remove(&id);
         self.event_revokers
             .borrow_mut()
@@ -4162,8 +4177,169 @@ impl Backend for WinUIBackend {
         self.pointer_revokers.borrow_mut().insert(id, tokens);
     }
 
+    fn set_drag_handlers(
+        &mut self,
+        id: ControlId,
+        handlers: Option<&crate::core::drag::DragHandlers>,
+    ) {
+        let prev = self.drag_revokers.borrow_mut().remove(&id);
+        let map = self.controls.borrow();
+        let Some(handle) = map.get(&id) else {
+            return;
+        };
+        let ui = handle.as_ui_element();
+        let iue: Xaml::IUIElement = match ui.cast() {
+            Ok(i) => i,
+            Err(_) => return,
+        };
+        drop(prev);
+
+        let Some(handlers) = handlers else {
+            return;
+        };
+        let mut tokens = DragRevokerSet::default();
+
+        if let Some(cb) = handlers.on_drag_enter.clone() {
+            tokens.enter = iue
+                .add_DragEnter(move |_sender, args| {
+                    accept_or_reject(&cb, args.as_ref());
+                })
+                .ok();
+        }
+
+        if let Some(cb) = handlers.on_drag_leave.clone() {
+            tokens.leave = iue
+                .add_DragLeave(move |_sender, args| {
+                    let ctx = build_drag_context(args.as_ref());
+                    cb.call(&ctx);
+                })
+                .ok();
+        }
+
+        if let Some(cb) = handlers.on_drag_open.clone() {
+            tokens.over = iue
+                .add_DragOver(move |_sender, args| {
+                    accept_or_reject(&cb, args.as_ref());
+                })
+                .ok();
+        }
+
+        if let Some(cb) = handlers.on_drag_drop.clone() {
+            tokens.drop = iue
+                .add_Drop(move |_sender, args| {
+                    accept_or_reject(&cb, args.as_ref());
+                })
+                .ok();
+        }
+
+        self.drag_revokers.borrow_mut().insert(id, tokens);
+    }
+
     fn get_native_element(&self, id: ControlId) -> Option<windows_core::IInspectable> {
         self.get_ui_element(id)
+    }
+}
+
+fn build_drag_context(args: Option<&Xaml::DragEventArgs>) -> crate::core::drag::DragContext {
+    use crate::core::drag::{DragContext, DroppedItem};
+    let mut ctx = DragContext {
+        has_text: false,
+        has_html: false,
+        has_rtf: false,
+        has_bitmap: false,
+        has_storage_items: false,
+        has_uri: false,
+        has_web_link: false,
+        has_application_link: false,
+        has_user_activity_json: false,
+        caption: None,
+        glyph_visible: None,
+        content_visible: None,
+        get_text_fn: None,
+        get_storage_items_fn: None,
+    };
+    let Some(a) = args else { return ctx };
+    let Ok(iargs) = a.cast::<Xaml::IDragEventArgs>() else {
+        return ctx;
+    };
+    let Ok(dv) = iargs.get_DataView() else {
+        return ctx;
+    };
+
+    let check = |fmt: windows_core::Result<String>| {
+        fmt.ok().and_then(|s| dv.Contains(&s).ok()).unwrap_or(false)
+    };
+    ctx.has_text = check(Xaml::StandardDataFormats::get_Text());
+    ctx.has_html = check(Xaml::StandardDataFormats::get_Html());
+    ctx.has_rtf = check(Xaml::StandardDataFormats::get_Rtf());
+    ctx.has_bitmap = check(Xaml::StandardDataFormats::get_Bitmap());
+    ctx.has_storage_items = check(Xaml::StandardDataFormats::get_StorageItems());
+    ctx.has_uri = check(Xaml::StandardDataFormats::get_Uri());
+    ctx.has_web_link = check(Xaml::StandardDataFormats::get_WebLink());
+    ctx.has_application_link = check(Xaml::StandardDataFormats::get_ApplicationLink());
+    ctx.has_user_activity_json = check(Xaml::StandardDataFormats::get_UserActivityJsonArray());
+
+    let dv_text = dv.clone();
+    ctx.get_text_fn = Some(Box::new(move || {
+        let h = dv_text.GetTextAsync().ok()?.join().ok()?;
+        String::try_from(&h).ok()
+    }));
+
+    ctx.get_storage_items_fn = Some(Box::new(move || {
+        let items = dv.GetStorageItemsAsync().ok().and_then(|op| op.join().ok());
+        let Some(items) = items else {
+            return Vec::new();
+        };
+        let size = items.Size().unwrap_or(0);
+        (0..size)
+            .filter_map(|i| items.GetAt(i).ok())
+            .map(|item| DroppedItem {
+                path: item.get_Path().unwrap_or_default(),
+                name: item.get_Name().unwrap_or_default(),
+                is_folder: item
+                    .get_Attributes()
+                    .is_ok_and(|a| a.contains(Xaml::FileAttributes::Directory)),
+            })
+            .collect()
+    }));
+
+    ctx
+}
+
+fn accept_or_reject(
+    cb: &crate::core::drag::DragAcceptCallback,
+    args: Option<&Xaml::DragEventArgs>,
+) {
+    use crate::core::drag::DragOperation;
+    let Some(a) = args else { return };
+    let Ok(iargs) = a.cast::<Xaml::IDragEventArgs>() else {
+        return;
+    };
+
+    let mut ctx = build_drag_context(Some(a));
+
+    let result = cb.call(&mut ctx);
+
+    let accepted = match result {
+        DragOperation::None => Xaml::DataPackageOperation::None,
+        DragOperation::Copy => Xaml::DataPackageOperation::Copy,
+        DragOperation::Move => Xaml::DataPackageOperation::Move,
+        DragOperation::Link => Xaml::DataPackageOperation::Link,
+    };
+    let _ = iargs.put_AcceptedOperation(accepted);
+
+    if (ctx.caption.is_some() || ctx.glyph_visible.is_some() || ctx.content_visible.is_some())
+        && let Ok(ui) = iargs.get_DragUIOverride()
+    {
+        if let Some(v) = ctx.caption {
+            let _ = ui.put_Caption(&v);
+        }
+        if let Some(v) = ctx.glyph_visible {
+            let _ = ui.put_IsGlyphVisible(v);
+        }
+        if let Some(v) = ctx.content_visible {
+            let _ = ui.put_IsContentVisible(v);
+        }
     }
 }
 
